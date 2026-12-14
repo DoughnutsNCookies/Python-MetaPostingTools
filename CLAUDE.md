@@ -421,6 +421,9 @@ Key selector details for Meta Business Suite (discovered through runtime debuggi
 - Schedule toggle: `get_by_text("Set date and time")`
 - Date inputs: `input[placeholder="dd/mm/yyyy"]` — two instances (FB + IG)
 - Time inputs: `aria-label="hours"` and `aria-label="minutes"` — must use `press_sequentially()`, not `fill()`
+- Composer: opened directly at `/latest/composer/?asset_id=<page>` (the home page's "Create Post" control changed from a button to a link in Dec 2026 and broke the old click). Login expiry is detected by a redirect to a login page.
+- `--instagram-only` unticks the Facebook Page in the composer's "Post to" menu; `--now` publishes instead of scheduling; `--dry-run` fills everything, saves `meta_debug.png` and stops before Publish/Schedule. Used to repost on Instagram only when a missed post breaks the Instagram grid (Facebook has no grid, so it keeps its copy).
+- Meta Business Suite cannot delete Instagram posts (its menu only offers "Reshare to story" and "Copy Post ID"); Sean deletes or archives them in the Instagram app.
 
 **`linkedin_post.py`** — Opens the Schuah Solutions company admin composer directly (`/company/99303319/admin/page-posts/published/?share=true`) so no identity switching is needed. Uses Playwright + CDP `Input.dispatchMouseEvent` to bypass LinkedIn's `interop-outlet` shadow DOM, which blocks normal Playwright clicks. Scheduling works by clicking the calendar day cell (paging forward with the calendar's "next month" button when the date is in a later month) and using `scrollIntoView()` on the time dropdown option. If the day can't be found it exits with an error instead of scheduling on the wrong date. Requires `sessions/session_linkedin.json` — if missing or expired, run `setup_linkedin_browser.py` from a real terminal.
 
