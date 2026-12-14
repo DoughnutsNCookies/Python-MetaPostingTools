@@ -56,34 +56,50 @@ def meta_chrome():
     proc.wait(timeout=15)
 
 
-def schedule_post(image_path: Path, caption: str, slug: str, post_type: str, scheduled_dt: datetime):
-    print(f"\n  Scheduling for: {scheduled_dt.strftime('%A, %d %B %Y at %I:%M %p MYT')}\n")
+def instagram_only(page):
+    """Untick the Facebook Page in the composer's "Post to" menu, leaving only Instagram."""
+    menu = page.get_by_text(" and schuahsolutions").first
+    menu.click()
+    page.wait_for_timeout(1500)
+    page.get_by_role("option", name="Schuah Solutions", exact=True).first.click()
+    page.wait_for_timeout(1000)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(1000)
+    if page.get_by_text(" and schuahsolutions").count():
+        page.screenshot(path=str(Path(__file__).with_name("meta_debug.png")))
+        raise RuntimeError("Facebook is still selected in 'Post to'. See meta_debug.png.")
+
+
+def schedule_post(image_path: Path, caption: str, slug: str, post_type: str, scheduled_dt: datetime,
+                  ig_only: bool = False, now: bool = False, dry_run: bool = False):
+    where = "Instagram only" if ig_only else "Facebook and Instagram"
+    when = "now" if now else scheduled_dt.strftime('%A, %d %B %Y at %I:%M %p MYT')
+    print(f"\n  Posting to {where}, {when}\n")
 
     with meta_chrome() as browser:
         page = browser.contexts[0].new_page()
 
-        print("  Opening Meta Business Suite...")
-        page.goto(f"https://business.facebook.com/latest/home?business_id=&asset_id={PAGE_ID}")
-        page.wait_for_load_state("networkidle")
-
         print("  Opening post composer...")
-        create = page.get_by_role("button", name="Create post").first
-        try:
-            create.wait_for(timeout=20000)
-        except Exception:
-            print("\n  ERROR: Meta login has expired. Run setup_meta_browser.py, log in, close that window, then retry.\n")
-            sys.exit(EXIT_LOGIN_EXPIRED)
-        create.click()
+        # Straight to the composer: the home page's "Create post" control keeps changing.
+        page.goto(f"https://business.facebook.com/latest/composer/?asset_id={PAGE_ID}", timeout=90000)
 
-        print("  Uploading image...")
         # The composer sometimes takes a while to open; keep looking for the upload button.
         upload = None
-        for _ in range(30):
+        for _ in range(45):
             upload = next((b for name in PHOTO_BUTTON_NAMES
                            if (b := page.get_by_role("button", name=name, exact=True)).count()), None)
-            if upload:
+            if upload or "login" in page.url:
                 break
             page.wait_for_timeout(1000)
+        if not upload and ("login" in page.url or page.get_by_role("button", name="Log in").count()):
+            print("\n  ERROR: Meta login has expired. Run setup_meta_browser.py, log in, close that window, then retry.\n")
+            sys.exit(EXIT_LOGIN_EXPIRED)
+
+        if ig_only:
+            print("  Posting to Instagram only...")
+            instagram_only(page)
+
+        print("  Uploading image...")
         if upload:
             with page.expect_file_chooser() as fc_info:
                 upload.first.click(timeout=5000)
@@ -106,34 +122,55 @@ def schedule_post(image_path: Path, caption: str, slug: str, post_type: str, sch
         composer.fill(full_caption)
         page.wait_for_timeout(1000)
 
+        debug_shot = str(Path(__file__).with_name("meta_debug.png"))
+        if now:
+            if dry_run:
+                page.screenshot(path=debug_shot)
+                print(f"\n  Dry run: stopped before Publish. See {debug_shot}.\n")
+                return
+            print("  Publishing now...")
+            page.get_by_role("button", name="Publish", exact=True).first.click()
+            # Meta leaves the composer once the post is published.
+            for _ in range(60):
+                if "/composer" not in page.url:
+                    break
+                page.wait_for_timeout(1000)
+            else:
+                page.screenshot(path=debug_shot)
+                print("\n  ERROR: Meta did not confirm the post. See meta_debug.png and check the published posts before retrying.\n")
+                sys.exit(EXIT_NOT_CONFIRMED)
+            print(f"\n  Done. Post published to {where}.\n")
+            return
+
         print("  Setting schedule...")
         page.get_by_text("Set date and time").click()
         page.wait_for_timeout(1500)
 
-        # Date: dd/mm/yyyy format, two fields (Facebook + Instagram)
+        # Date: dd/mm/yyyy format, one set of fields per channel (Facebook + Instagram, or just one)
         date_str = scheduled_dt.strftime("%d/%m/%Y")
         hour_str = str(scheduled_dt.hour)
         minute_str = f"{scheduled_dt.minute:02d}"
 
         date_inputs = page.locator('input[placeholder="dd/mm/yyyy"]')
-        date_inputs.nth(0).click(click_count=3)
-        date_inputs.nth(0).fill(date_str)
-        date_inputs.nth(1).click(click_count=3)
-        date_inputs.nth(1).fill(date_str)
+        for i in range(date_inputs.count()):
+            date_inputs.nth(i).click(click_count=3)
+            date_inputs.nth(i).fill(date_str)
 
         hour_inputs = page.get_by_label("hours")
-        hour_inputs.nth(0).click(click_count=3)
-        hour_inputs.nth(0).press_sequentially(hour_str, delay=50)
-        hour_inputs.nth(1).click(click_count=3)
-        hour_inputs.nth(1).press_sequentially(hour_str, delay=50)
+        for i in range(hour_inputs.count()):
+            hour_inputs.nth(i).click(click_count=3)
+            hour_inputs.nth(i).press_sequentially(hour_str, delay=50)
 
         minute_inputs = page.get_by_label("minutes")
-        minute_inputs.nth(0).click(click_count=3)
-        minute_inputs.nth(0).press_sequentially(minute_str, delay=50)
-        minute_inputs.nth(1).click(click_count=3)
-        minute_inputs.nth(1).press_sequentially(minute_str, delay=50)
+        for i in range(minute_inputs.count()):
+            minute_inputs.nth(i).click(click_count=3)
+            minute_inputs.nth(i).press_sequentially(minute_str, delay=50)
 
         page.wait_for_timeout(1000)
+        if dry_run:
+            page.screenshot(path=debug_shot)
+            print(f"\n  Dry run: stopped before Schedule. See {debug_shot}.\n")
+            return
 
         schedule_btn = page.get_by_role("button", name="Schedule", exact=True).first
         if schedule_btn.get_attribute("aria-disabled") == "true":
@@ -152,7 +189,7 @@ def schedule_post(image_path: Path, caption: str, slug: str, post_type: str, sch
         if later.count():
             later.first.click()
             page.wait_for_timeout(1500)
-        print("\n  Done. Post scheduled for both Facebook and Instagram.\n")
+        print(f"\n  Done. Post scheduled for {where}.\n")
 
 
 def main():
@@ -161,6 +198,11 @@ def main():
     parser.add_argument("slug", nargs="?", default="", help="Blog slug (e.g. my-blog-post) — required for blog type")
     parser.add_argument("--caption-file", required=True, help="Path to a .txt file containing the caption")
     add_schedule_args(parser)
+    parser.add_argument("--instagram-only", action="store_true",
+                        help="Post to Instagram only (e.g. reposting to fix the Instagram grid; Facebook has no grid)")
+    parser.add_argument("--now", action="store_true", help="Publish immediately instead of scheduling")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Fill everything in, screenshot to meta_debug.png, and stop before Publish/Schedule")
     args = parser.parse_args()
 
     image_path = Path(args.image)
@@ -179,7 +221,8 @@ def main():
 
     caption = caption_path.read_text(encoding="utf-8").strip()
     scheduled_dt = target_datetime(args.post_type, args.weekday, args.week, args.on_date)
-    schedule_post(image_path, caption, args.slug, args.post_type, scheduled_dt)
+    schedule_post(image_path, caption, args.slug, args.post_type, scheduled_dt,
+                  ig_only=args.instagram_only, now=args.now, dry_run=args.dry_run)
 
 
 if __name__ == "__main__":
