@@ -133,7 +133,7 @@ Visit at [website domain]
 
 🔍 Looking to get a website for your own business?
 
-🔥 We’re running a promotion of only RM375 (instead of RM2840) for a professional website to celebrate our anniversary!
+🔥 We’re running a promotion of only RM399 (instead of RM2840) for a professional website to celebrate our anniversary!
 
 ⭐ No down payments and hidden costs. Guaranteed.
 ```
@@ -198,7 +198,8 @@ If `tuesdays_to_fill` and `wednesdays_to_fill` are both empty and nothing was du
 ### Step 1 — Write the blog
 
 - **Topic:** something a Malaysian small-business owner actually types into Google: "how much does…", "why isn't my…", "do I need…", "X vs Y", "how to…", with a location (Shah Alam, Klang Valley, KL, Selangor) or industry where natural. The goal is SEO. Don't repeat or near-repeat anything in `existing_posts`, and vary the batch (websites, SEO, Google Business Profile, Google/Meta ads, specific industries).
-- **Voice:** read the 3 newest posts in `C:\Code\WebApp-SchuahSolutions-WebDevLandingPage\landing-page\src\blogs\` first and match them: short punchy lines, "you", RM prices, honest and slightly blunt, `##` sections, about 900–1,300 words. End with `## What Now?`, a pitch for the relevant Schuah Solutions service (website posts: `**RM375/month. No downpayment. No hidden fees. No BS.**`), then `Contact us below. **NOW.**`. No made-up client names, quotes or statistics.
+- **Voice:** read the 3 newest posts in `C:\Code\WebApp-SchuahSolutions-WebDevLandingPage\landing-page\src\blogs\` first and match them: short punchy lines, "you", RM prices, honest and slightly blunt, `##` sections, about 900–1,300 words. End with `## What Now?`, a pitch for the relevant Schuah Solutions service (website posts: `**RM399/month. No downpayment. No hidden fees. No BS.**`), then `Contact us below. **NOW.**`. No made-up client names, quotes or statistics.
+- **Prices (Sean, 2026-11-21): every post uses the CURRENT price list.** All existing posts were moved from RM375 to RM399 that day. Other RM figures in the posts (market rates, ad budgets, examples) are not our prices. Current list: Website + SEO RM399/month; Website Only RM2,394 (6 x RM399); Landing Page RM1,197 (3 x RM399); E-commerce RM3,654 (6 x RM609); Google Ads RM1,599/month; Facebook Ads RM1,599/month; ads combo RM2,599/month; yearly renewal RM649 (RM999 for e-commerce); larger edits from RM150. The live source of truth is `landing-page/src/app/v2/PriceListSection.tsx`: read it before quoting a price.
 - **Frontmatter:** `title` (the search query, sentence case), `description` (under 160 characters), `slug` (kebab-case of the title), `date` = the Tuesday as `"D MONTH YYYY"` with the month in capitals, e.g. `"3 NOVEMBER 2026"`. The date must be exact: it's how the next run knows this Tuesday is taken.
 - **Internal links:** link 1–3 related existing posts as `/blogs/<slug>`, copying the `slug` from `existing_posts` exactly (slugs don't always match titles).
 - Save as `batch\<slug>.md`.
