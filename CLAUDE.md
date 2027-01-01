@@ -249,7 +249,7 @@ venv\Scripts\python -u linkedin_post.py batch\<slug>-social.png <slug> --caption
 
 `meta_post.py` exit codes:
 - **3** — Meta login expired: skip Meta for the rest of the batch, carry on with the other platforms, and tell Sean to run `setup_meta_browser.py`.
-- **4** — no "Your post is scheduled" confirmation: look at Meta Business Suite's Planner before retrying. Never re-run blindly — that risks a duplicate post.
+- **4** — no "Your post is scheduled" confirmation, and the post wasn't found in Meta's Scheduled list for every account (the message says which ones have it): look at Meta Business Suite's Planner before retrying. Never re-run blindly — that risks a duplicate post.
 - **5** — date beyond Meta's 29-day window (nothing was posted): `venv\Scripts\python meta_pending.py add <slug> <date> batch\<slug>-social.png batch\<slug>.caption.txt` and carry on. The 15th's run schedules it.
 
 After scheduling, Meta shows a "Boost" upsell; the script clicks **Maybe later**. Never boost.
@@ -413,7 +413,7 @@ Branch protection on `main` requires all changes go through PRs — do not push 
 
 **`blog_convert.py`** — TARGET_DIR is hardcoded to the main landing page path. Use `--target` to override for worktree branches. Default quality is 82; use `--force` to overwrite an existing slug.
 
-**`meta_post.py`** — Launches real Chrome on `sessions/chrome_profile_meta` (debug port 9223), drives it over CDP, and closes it through CDP so refreshed cookies are saved back to the profile (the old `storage_state` snapshot went stale within a week). Exits 3 if the login has expired, 4 if Meta didn't confirm the schedule. Schedule date comes from `scheduling.py` (see above). Blog posts auto-append the blog link (`https://schuahsolutions.com/blogs/<slug>`); testimonial and portfolio posts use the caption as-is. Both Facebook and Instagram date/time inputs are filled — Meta Business Suite renders two sets of scheduling fields.
+**`meta_post.py`** — Launches real Chrome on `sessions/chrome_profile_meta` (debug port 9223), drives it over CDP, and closes it through CDP so refreshed cookies are saved back to the profile (the old `storage_state` snapshot went stale within a week). Exits 3 if the login has expired, 4 if Meta didn't confirm the schedule. When the "Your post is scheduled" message doesn't appear, it looks for the caption, date and time in Meta's Scheduled list and only exits 4 if the post isn't there on every account it was meant for. Schedule date comes from `scheduling.py` (see above). Blog posts auto-append the blog link (`https://schuahsolutions.com/blogs/<slug>`); testimonial and portfolio posts use the caption as-is. Both Facebook and Instagram date/time inputs are filled — Meta Business Suite renders two sets of scheduling fields.
 
 Key selector details for Meta Business Suite (discovered through runtime debugging — may break if Meta changes their UI):
 
@@ -426,7 +426,7 @@ Key selector details for Meta Business Suite (discovered through runtime debuggi
 - `--instagram-only` unticks the Facebook Page in the composer's "Post to" menu; `--now` publishes instead of scheduling; `--dry-run` fills everything, saves `meta_debug.png` and stops before Publish/Schedule. Used to repost on Instagram only when a missed post breaks the Instagram grid (Facebook has no grid, so it keeps its copy).
 - Meta Business Suite cannot delete Instagram posts (its menu only offers "Reshare to story" and "Copy Post ID"); Sean deletes or archives them in the Instagram app.
 
-**`linkedin_post.py`** — Opens the Schuah Solutions company admin composer directly (`/company/99303319/admin/page-posts/published/?share=true`) so no identity switching is needed. Uses Playwright + CDP `Input.dispatchMouseEvent` to bypass LinkedIn's `interop-outlet` shadow DOM, which blocks normal Playwright clicks. Scheduling works by clicking the calendar day cell (paging forward with the calendar's "next month" button when the date is in a later month) and using `scrollIntoView()` on the time dropdown option. If the day can't be found it exits with an error instead of scheduling on the wrong date. Requires `sessions/session_linkedin.json` — if missing or expired, run `setup_linkedin_browser.py` from a real terminal.
+**`linkedin_post.py`** — Opens the Schuah Solutions company admin composer directly (`/company/99303319/admin/page-posts/published/?share=true`) so no identity switching is needed. Uses Playwright + CDP `Input.dispatchMouseEvent` to bypass LinkedIn's `interop-outlet` shadow DOM, which blocks normal Playwright clicks. Scheduling works by clicking the calendar day cell (paging forward with the calendar's "next month" button when the date is in a later month) and using `scrollIntoView()` on the time dropdown option. If the day can't be found it exits with an error instead of scheduling on the wrong date. Runs on installed Chrome (`channel="chrome"`), because Playwright's own headed Chromium failed to start on this PC. Requires `sessions/session_linkedin.json` — if missing or expired, run `setup_linkedin_browser.py` from a real terminal.
 
 ## Session refresh
 

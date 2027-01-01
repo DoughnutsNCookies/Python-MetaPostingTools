@@ -108,7 +108,8 @@ def post_to_linkedin(image_path: Path, caption: str, target: datetime, schedule:
         sys.exit(1)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False)
+        # Installed Chrome: Playwright's own headed Chromium may not start on this PC ("spawn UNKNOWN").
+        browser = p.chromium.launch(headless=False, channel="chrome")
         context = browser.new_context(
             storage_state=SESSION_FILE,
             viewport={"width": 1280, "height": 900},
