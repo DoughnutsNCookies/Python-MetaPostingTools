@@ -65,6 +65,8 @@ def publish_checkout() -> Path:
 
 
 def main():
+    # A Windows console or pipe may default to cp1252, which can't print "→" or some titles.
+    sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Publish a blog post to the live landing page (main).")
     parser.add_argument("blog", help="Path to the blog .md file")
     parser.add_argument("image", help="Path to the cover image PNG")

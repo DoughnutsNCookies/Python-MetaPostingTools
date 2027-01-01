@@ -16,7 +16,7 @@ def main():
     print("  Log in as the managing account, then come back here and press Enter.\n")
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False)
+        browser = p.chromium.launch(headless=False, channel="chrome")
         context = browser.new_context(viewport={"width": 1280, "height": 900})
         page = context.new_page()
 

@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 from dotenv import load_dotenv
 
 from scheduling import add_schedule_args, target_datetime
@@ -27,6 +27,8 @@ PAGE_ID = os.getenv("META_PAGE_ID", "202884486244813")
 BLOG_BASE_URL = "https://schuahsolutions.com/blogs"
 # Meta has shipped all of these labels for the upload button at different times.
 PHOTO_BUTTON_NAMES = ["Add photo/video", "Add Photo", "Add photo", "Photo/video", "Photo"]
+# How the Scheduled list names each account.
+ACCOUNT_LABELS = {"Schuah Solutions": "Facebook", "schuahsolutions": "Instagram"}
 
 
 @contextmanager
@@ -68,6 +70,31 @@ def instagram_only(page):
     if page.get_by_text(" and schuahsolutions").count():
         page.screenshot(path=str(Path(__file__).with_name("meta_debug.png")))
         raise RuntimeError("Facebook is still selected in 'Post to'. See meta_debug.png.")
+
+
+def scheduled_accounts(page, caption: str, scheduled_dt: datetime) -> set:
+    """Which accounts ("Facebook", "Instagram") have this caption in Meta's Scheduled list at this date and time."""
+    start = " ".join(caption.split())[:80]
+    when = f"{scheduled_dt.day} {scheduled_dt.strftime('%B %H:%M')}"  # as listed, e.g. "7 January 10:00"
+    page.goto(f"https://business.facebook.com/latest/posts/scheduled_posts?asset_id={PAGE_ID}", timeout=90000)
+    rows = page.get_by_role("row")
+    try:
+        rows.nth(1).wait_for(timeout=30000)  # row 0 is the header
+    except PlaywrightTimeout:
+        return set()
+    found, seen, idle = set(), set(), 0
+    # The list loads about 10 rows at a time; scroll until nothing new appears.
+    while idle < 3 and len(found) < 2:
+        texts = rows.all_inner_texts()
+        idle = 0 if set(texts) - seen else idle + 1
+        seen.update(texts)
+        for text in texts:
+            lines = [line.strip() for line in text.splitlines()]
+            if " ".join(text.split()).startswith(start) and when in lines:
+                found.update(name for label, name in ACCOUNT_LABELS.items() if label in lines)
+        rows.last.scroll_into_view_if_needed()
+        page.wait_for_timeout(1500)
+    return found
 
 
 def schedule_post(image_path: Path, caption: str, slug: str, post_type: str, scheduled_dt: datetime,
@@ -180,10 +207,22 @@ def schedule_post(image_path: Path, caption: str, slug: str, post_type: str, sch
         schedule_btn.click()
         try:
             page.get_by_text("Your post is scheduled").first.wait_for(timeout=20000)
-        except Exception:
-            page.screenshot(path=str(Path(__file__).with_name("meta_debug.png")))
-            print("\n  ERROR: Meta did not confirm the schedule. See meta_debug.png and check the Planner before retrying.\n")
-            sys.exit(EXIT_NOT_CONFIRMED)
+        except PlaywrightTimeout:
+            # Meta sometimes goes straight to the Planner without the message, so look for the post itself.
+            page.screenshot(path=debug_shot)
+            print("  No confirmation message. Checking Meta's Scheduled list...")
+            wanted = {"Instagram"} if ig_only else {"Facebook", "Instagram"}
+            found = set()
+            for _ in range(3):  # a new post can take a moment to be listed
+                found = scheduled_accounts(page, full_caption, scheduled_dt)
+                if wanted <= found:
+                    break
+                page.wait_for_timeout(5000)
+            else:
+                print(f"\n  ERROR: Meta did not confirm the schedule. Scheduled list has it on: "
+                      f"{', '.join(sorted(found)) or 'neither account'}. See meta_debug.png and check the Planner before retrying.\n")
+                sys.exit(EXIT_NOT_CONFIRMED)
+            print("  Found it in the Scheduled list.")
         # The confirmation comes with a "Boost" upsell; dismiss it without boosting.
         later = page.get_by_role("button", name="Maybe later")
         if later.count():
